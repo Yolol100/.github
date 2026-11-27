@@ -19,22 +19,8 @@ on:
       - .github/tests/test_github_public_security.py
       - .github/workflows/github-admin.yml
       - .github/workflows/github-admin-ci.yml
+  # The test context must be available for documentation-only PRs as well.
   pull_request:
-    paths:
-      - github-admin.json
-      - wordpressconnector-ruleset.json
-      - .github/scripts/apply-wordpressconnector-pr-ruleset.py
-      - .github/tests/test_wordpressconnector_pr_ruleset.py
-      - .github/scripts/apply-github-admin.py
-      - .github/scripts/audit-github-governance.py
-      - .github/scripts/apply-github-branch-safety.py
-      - .github/scripts/apply-github-public-security.py
-      - .github/tests/test_github_admin.py
-      - .github/tests/test_github_governance_audit.py
-      - .github/tests/test_github_branch_safety.py
-      - .github/tests/test_github_public_security.py
-      - .github/workflows/github-admin.yml
-      - .github/workflows/github-admin-ci.yml
 
 permissions:
   contents: read
@@ -75,6 +61,7 @@ jobs:
 
 
       - name: Audit current profile pins
+        if: github.event_name == 'push'
         id: pins
         shell: bash
         env:
