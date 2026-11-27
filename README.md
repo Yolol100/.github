@@ -33,6 +33,16 @@ Privérepositories erven deze bestanden niet automatisch en moeten ze expliciet 
 The baseline is deliberately narrow and evidence-driven. It does not claim that every repository has mandatory pull requests, required status checks, code scanning or identical dependency tooling. Those controls depend on the repository's actual CI, visibility, licensing/plan support and release model. Unsupported private-repository protection reads are recorded as blocked/unknown rather than treated as an unprotected repository.
 
 
+### Scoped governance acceptance
+
+Stronger default-branch policy is a repository-owner/admin decision, separate from the minimal protection baseline above.
+
+- Verify the exact target and effective rules, including applicable classic branch protection, before classifying its acceptance. A protected flag alone does not prove required pull requests, independent reviews, conversation resolution or required checks.
+- Confirm mandatory check names against representative pull requests, including path-filtered and conditional workflows. Set review-count, up-to-date, stale-review, admin-enforcement and bypass policy explicitly with the owner; do not replace existing safeguards.
+- Before an authorized settings change, retain the prior settings and a scoped rollback plan. Afterward, read back effective policy and verify the intended positive and negative enforcement cases without pushing directly to the protected default branch.
+- Keep owner trackers open until the required evidence exists. Record changing commit, check, review and rule-readback results in the responsible tracker or authorized external evidence store, not in this repository.
+- Do not interpret absent permissions, unsupported endpoints or no reported checks as proof of acceptance. Account-wide automation must not be used to remediate an explicitly scoped target.
+
 ### One-time credential setup
 
 The apply workflow requires a repository secret named `TH_ADMIN_TOKEN`. Use a **dedicated fine-grained personal access token** with **All repositories** access and repository permission **Administration: write** when you want this control repository to manage current and future repositories on the account. The same permission is used to maintain the minimal public default-branch ruleset. Do not reuse or pipe the broad OAuth token from `gh auth token` into this secret.
