@@ -15,6 +15,7 @@ def run(language, raw):
     from pygments.lexers.javascript import JavascriptLexer, TypeScriptLexer
     from pygments.lexers.jsx import JsxLexer, TsxLexer
     from pygments.lexers.php import PhpLexer
+    from pygments.lexers.python import PythonLexer
     from pygments.lexers.scripting import LuaLexer
     from pygments.lexers.shell import BashLexer, PowerShellLexer
     from pygments.token import Comment, Error, Literal, Name, Text
@@ -22,7 +23,7 @@ def run(language, raw):
         raise ValueError('LEXER_VERSION_MISMATCH')
     lexers = {'php': PhpLexer, 'js': JavascriptLexer, 'ts': TypeScriptLexer,
               'jsx': JsxLexer, 'tsx': TsxLexer, 'lua': LuaLexer,
-              'bash': BashLexer, 'powershell': PowerShellLexer}
+              'bash': BashLexer, 'powershell': PowerShellLexer, 'python': PythonLexer}
     if language not in lexers or len(raw) > MAX_BYTES:
         raise ValueError('LEXER_INPUT_INVALID')
     text = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
@@ -73,8 +74,13 @@ def main():
         result = run(sys.argv[1], sys.stdin.buffer.read(MAX_BYTES + 1))
         print(json.dumps({'tokens': result}, separators=(',', ':')))
         return 0
-    except (ImportError, ValueError, UnicodeError, OSError, MemoryError, RecursionError):
-        print('{"status":"LEXER_BLOCKED"}')
+    except (ImportError, ValueError, UnicodeError, OSError, MemoryError, RecursionError) as exc:
+        # Only known constant codes may cross the child boundary; never echo source or exceptions.
+        known = {'LEXER_VERSION_MISMATCH', 'LEXER_INPUT_INVALID', 'LEXER_UNRECOGNIZED_INPUT',
+                 'LEXER_TOKEN_LIMIT', 'LEXER_INCOMPLETE_INPUT', 'LEXER_ARGUMENTS', 'LEXER_PACKAGE_MISSING'}
+        code = str(exc) if type(exc) is ValueError and str(exc) in known else 'LEXER_BLOCKED'
+        if isinstance(exc, UnicodeError): code = 'LEXER_ENCODING_ERROR'
+        print(json.dumps({'status': code}, separators=(',', ':')))
         return 2
 
 
