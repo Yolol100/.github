@@ -1,0 +1,40 @@
+name: Disposable oversized public JavaScript audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/disposable-oversized-js-audit.yml'
+      - 'tools/repository-audit/temporary-oversized/**'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install existing hash-pinned lexer
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/oversized-lexer"
+          "$RUNNER_TEMP/oversized-lexer/bin/python" -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://pypi.org/simple -r tools/repository-audit/requirements-lexers.txt
+      - name: Bounded target diagnostic and private encrypted result
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$(mktemp -d "$RUNNER_TEMP/oversized-audit-XXXXXX")"
+          trap 'rm -rf -- "$d"' EXIT
+          "$RUNNER_TEMP/oversized-lexer/bin/python" tools/repository-audit/temporary-oversized/probe.py tools/repository-audit/temporary-oversized/public-snapshots.json "$d/report.json"
+          gzip -n -9 -c "$d/report.json" > "$d/report.gz"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$d/report.gz" -out "$RUNNER_TEMP/oversized-report.der" tools/repository-audit/temporary-oversized/receiver.crt
+      - name: Retain only encrypted report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: oversized-public-js-encrypted-report
+          path: ${{ runner.temp }}/oversized-report.der
+          if-no-files-found: error
+          retention-days: 1
