@@ -112,6 +112,7 @@ jobs:
           if [[ "$KIND" == soo ]]; then
             wp plugin activate woocommerce
             wp option update woocommerce_custom_orders_table_enabled yes
+            wp option update woocommerce_custom_orders_table_data_sync_enabled yes
             # Existing-store fixture: suppress only first-install onboarding/telemetry in the temporary database.
             wp option update woocommerce_onboarding_profile '{"completed":true,"skipped":true,"is_store_country_set":true}' --format=json
             wp option update woocommerce_allow_tracking no
@@ -127,7 +128,7 @@ jobs:
           wp core version
           php -v | head -1
           if [[ "$KIND" == soo ]]; then
-            wp eval '$o = wc_create_order(); if (is_wp_error($o) || !$o->get_id()) { throw new RuntimeException("fixture order missing"); } $o->set_status("pending"); $o->save(); echo "Synthetic order created\n";'
+            wp eval '$o = wc_create_order(); if (is_wp_error($o) || !$o->get_id()) { throw new RuntimeException("fixture order missing"); } $o->set_status("pending"); $o->save(); if (!\Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()) throw new RuntimeException("Expected real HPOS"); echo "Synthetic order created; HPOS active\n";'
           fi
           php -d memory_limit=256M -S 127.0.0.1:8765 -t "$site" >"$runtime/php-server.log" 2>&1 &
           server_pid=$!
@@ -162,4 +163,23 @@ jobs:
           test "$admin_status" = 200
           grep -q 'id="wpadminbar"' "$runtime/admin.html" || { echo 'Disposable HTTP login did not reach admin dashboard'; exit 1; }
           echo 'PASS real disposable HTTP login and admin readback'
+          python3 - "$runtime/admin.html" <<'PY'
+          import sys
+          from html.parser import HTMLParser
+          class Inspect(HTMLParser):
+              scripts = 0
+              controls = 0
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "script" and "/assets/admin/order-actions.js" in (a.get("src") or ""):
+                      self.scripts += 1
+                  if tag == "button" and "data-soocool-manual-sync" in a:
+                      self.controls += 1
+          p=Inspect()
+          p.feed(open(sys.argv[1],encoding="utf-8").read())
+          print("HTTP HTML fixture: native script tags=%d; manual sync controls=%d" % (p.scripts,p.controls))
+          PY
+          curl -fsS --max-time 15 "http://127.0.0.1:8765/wp-content/plugins/$PLUGIN_SLUG/$TARGET_FILE" -o "$runtime/served.js"
+          test "$(git hash-object "$runtime/served.js")" = "$EXPECTED_BLOB"
+          echo "PASS exact served JavaScript bytes"
           WA_DIALOG_QA_COOKIE_JAR="$jar" node tools/disposable-dialog-qa/browser.mjs "$KIND"

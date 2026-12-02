@@ -220,10 +220,22 @@ try {
     check(await active(bt),"bulk focus restored");
   }else{
     const trigger="[data-soocool-manual-sync]",m=".soocool-confirm-modal";
-    // First authenticated navigation already loaded this exact page. Do not
-    // race a second navigation against old DOM or attach mocks to a stale page.
-    await waitFor("location.href==="+expr(origin+"/wp-admin/admin.php?page=wc-orders")+" && document.readyState==='complete' && !!window.sooCoolOrderActions && !!document.querySelector('script[src*=\"/assets/admin/order-actions.js\"]') && Array.from(document.querySelectorAll('[data-soocool-manual-sync]')).some(x=>!x.disabled&&x.getClientRects().length)","complete native WooCommerce HPOS order page and enqueued asset");
-    check(await evaluate("!!window.sooCoolOrderActions.ajaxUrl && document.querySelector('script[src*=\"/assets/admin/order-actions.js\"]').src.startsWith(location.origin+'/')"),"expected local native script and config");
+    const probe="(()=>{const u=new URL(location.href);const a=[...document.querySelectorAll('button[data-soocool-manual-sync]')];const s=[...document.scripts].filter(x=>x.src&&new URL(x.src).pathname.endsWith('/assets/admin/order-actions.js'));return {correctPage:u.origin===\"http://127.0.0.1:8765\"&&u.pathname==='/wp-admin/admin.php'&&u.searchParams.get('page')==='wc-orders',ready:document.readyState,config:!!window.sooCoolOrderActions,scriptCount:s.length,scriptSameOrigin:s.every(x=>new URL(x.src).origin===location.origin),resourceCount:performance.getEntriesByType('resource').filter(x=>{try{return new URL(x.name).pathname.endsWith('/assets/admin/order-actions.js')}catch{return false}}).length,controls:a.length,visibleControls:a.filter(x=>!x.disabled&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').length,screenOptions:!!document.querySelector('#show-settings-link'),columnToggle:!!document.querySelector('#soocool_status-hide'),columnShown:document.querySelector('#soocool_status-hide')?.checked??null};})()";
+    const before=await evaluate(probe);
+    console.log("SooCool readiness "+JSON.stringify(before));
+    check(before.correctPage&&before.ready==='complete',"exact authenticated HPOS order page");
+    check(before.config&&before.scriptCount===1&&before.scriptSameOrigin&&before.resourceCount===1,"native enqueued asset and config loaded");
+    check(before.controls===1,"one native synthetic order sync control");
+    if(before.visibleControls===0&&before.screenOptions&&before.columnToggle&&before.columnShown===false){
+      await click("#show-settings-link");
+      await waitFor("document.querySelector('#soocool_status-hide').getClientRects().length>0","native Screen Options");
+      await click("#soocool_status-hide");
+      await waitFor("document.querySelector('#soocool_status-hide').checked","native SooCool column enabled");
+      await click("#show-settings-link");
+    }
+    const after=await evaluate(probe);
+    console.log("SooCool final readiness "+JSON.stringify(after));
+    check(after.visibleControls===1,"native sync button visible and enabled");
     await evaluate("(()=>{const button=document.querySelector('[data-soocool-manual-sync]');const action=button.getAttribute('data-action');if(!action)throw Error('missing fixture action');const native=window.fetch.bind(window);window.qaCalls=0;window.fetch=(url,opts)=>{if(typeof opts?.body==='string'&&new URLSearchParams(opts.body).get('action')===action){if(new URL(url,location.href).origin!==location.origin)throw Error('unexpected destination');window.qaCalls++;return Promise.resolve(new Response(JSON.stringify({success:false,data:{message:'Synthetic provider denial'}}),{status:403,headers:{'Content-Type':'application/json'}}));}return native(url,opts);};return true;})()");
     check(await focus(trigger),"native sync control receives focus");
     await click(trigger);
