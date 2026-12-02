@@ -1,0 +1,31 @@
+name: Repository audit CI
+
+on:
+  pull_request:
+    paths:
+      - 'tools/repository-audit/**'
+      - '.github/workflows/repository-audit-ci.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'tools/repository-audit/**'
+      - '.github/workflows/repository-audit-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Syntax and regression tests
+        working-directory: tools/repository-audit
+        run: |
+          python3 -m py_compile duplicate_audit.py extended_audit.py test_duplicate_audit.py test_extended_audit.py
+          python3 -m unittest -v
