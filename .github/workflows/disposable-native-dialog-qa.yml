@@ -89,7 +89,9 @@ jobs:
           WA_DIALOG_QA_DISPOSABLE: '1'
         shell: bash
         run: |
-          set -euo pipefail
+          set -eEuo pipefail
+          trap 'echo "Fixture step failed at shell line $LINENO" >&2' ERR
+          umask 077
           runtime="$(mktemp -d "$RUNNER_TEMP/dialog-wp-XXXXXX")"
           cli="$runtime/wp-cli.phar"
           server_pid=
@@ -101,6 +103,10 @@ jobs:
           wp() { php "$cli" --path="$site" "$@"; }
           wp core download --version="$WP_VERSION" --locale=en_US
           wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
+          wp config set WP_ENVIRONMENT_TYPE local
+          wp config set FS_METHOD direct
+          wp config set WP_HOME http://127.0.0.1:8765
+          wp config set WP_SITEURL http://127.0.0.1:8765
           wp config set DISABLE_WP_CRON true --raw
           wp core install --url=http://127.0.0.1:8765 --title='Disposable Dialog QA' --admin_user=admin --admin_password=disposable-ci-password --admin_email=fixture@example.invalid --skip-email
           if [[ "$KIND" == soo ]]; then
@@ -140,17 +146,22 @@ jobs:
             sleep 1
           done
           curl -fsS --max-time 5 http://127.0.0.1:8765/wp-login.php >/dev/null
-          test "$(wp option get home)" = http://127.0.0.1:8765
-          test "$(wp option get siteurl)" = http://127.0.0.1:8765
+          wp eval 'if (rtrim(home_url(),"/")!=="http://127.0.0.1:8765" || rtrim(site_url(),"/")!=="http://127.0.0.1:8765") throw new RuntimeException("Fixture URL mismatch"); $u=get_user_by("login","admin"); if (!$u || !wp_check_password("disposable-ci-password",$u->user_pass,$u->ID)) throw new RuntimeException("Fixture admin credentials not verified"); echo "PASS fixture URL and password checks\n";'
           jar="$runtime/admin.cookies"
-          curl -fsS --max-time 15 -c "$jar" http://127.0.0.1:8765/wp-login.php -o /dev/null
-          curl -fsS --max-time 20 -b "$jar" -c "$jar" \
+          curl -fsS --max-time 15 -c "$jar" http://127.0.0.1:8765/wp-login.php -o "$runtime/login.html"
+          grep -q 'id="loginform"' "$runtime/login.html" || { echo "Fixture login form absent"; exit 1; }
+          echo "PASS fixture login form"
+          login_status="$(curl -sS --max-time 20 -b "$jar" -c "$jar" -w '%{http_code}' \
             --data-urlencode 'log=admin' \
             --data-urlencode 'pwd=disposable-ci-password' \
             --data-urlencode 'redirect_to=http://127.0.0.1:8765/wp-admin/' \
             --data-urlencode 'testcookie=1' \
-            http://127.0.0.1:8765/wp-login.php -o /dev/null
-          curl -fsS --max-time 20 -b "$jar" http://127.0.0.1:8765/wp-admin/ -o "$runtime/admin.html"
+            http://127.0.0.1:8765/wp-login.php -o "$runtime/login-result.html")"
+          echo "Fixture login HTTP: $login_status"
+          grep -q 'wordpress_logged_in_' "$jar" || { echo "No genuine fixture login cookie"; exit 1; }
+          admin_status="$(curl -sS --max-time 20 -b "$jar" http://127.0.0.1:8765/wp-admin/index.php -w '%{http_code}' -o "$runtime/admin.html")"
+          echo "Fixture admin HTTP: $admin_status"
+          test "$admin_status" = 200
           grep -q 'id="wpadminbar"' "$runtime/admin.html" || { echo 'Disposable HTTP login did not reach admin dashboard'; exit 1; }
           echo 'PASS real disposable HTTP login and admin readback'
           WA_DIALOG_QA_COOKIE_JAR="$jar" node tools/disposable-dialog-qa/browser.mjs "$KIND"
