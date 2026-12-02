@@ -17,7 +17,7 @@ from extended_audit import metadata, pinned_blob, sensitive, MAX_FILE
 
 LANGUAGES = {'.php':'php', '.js':'js', '.mjs':'js', '.cjs':'js', '.ts':'ts',
              '.jsx':'jsx', '.tsx':'tsx', '.lua':'lua', '.sh':'bash', '.bash':'bash',
-             '.ps1':'powershell', '.psm1':'powershell'}
+             '.ps1':'powershell', '.psm1':'powershell', '.py':'python'}
 MAX_FILES = 80
 MAX_SCAN_SECONDS = 120
 MAX_BYTES = 8 * 1024 * 1024
@@ -48,7 +48,16 @@ def lex(language, raw, timeout=5):
         p = subprocess.run([sys.executable,'-I','-S','-B',str(Path(__file__).with_name('lexer_worker.py').resolve()),language,str(library)], input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={'LANG':'C.UTF-8'}, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired, PackageNotFoundError) as exc:
         raise AuditError('LEXER_PROCESS_BLOCKED') from exc
-    require(p.returncode == 0 and len(p.stdout) <= 4 * 1024 * 1024,'LEXER_PROCESS_BLOCKED')
+    require(len(p.stdout) <= 4 * 1024 * 1024,'LEXER_PROCESS_BLOCKED')
+    if p.returncode != 0:
+        known = {'LEXER_VERSION_MISMATCH', 'LEXER_INPUT_INVALID', 'LEXER_UNRECOGNIZED_INPUT',
+                 'LEXER_TOKEN_LIMIT', 'LEXER_INCOMPLETE_INPUT', 'LEXER_ARGUMENTS',
+                 'LEXER_PACKAGE_MISSING', 'LEXER_ENCODING_ERROR'}
+        try:
+            code = json.loads(p.stdout).get('status') if p.returncode == 2 and len(p.stdout) <= 256 else None
+        except (ValueError, AttributeError, TypeError):
+            code = None
+        raise AuditError(code if isinstance(code, str) and code in known else 'LEXER_PROCESS_BLOCKED')
     try:
         rows=json.loads(p.stdout)['tokens']
         require(isinstance(rows,list) and len(rows)<=20000,'LEXER_OUTPUT_INVALID')
@@ -125,7 +134,7 @@ def scan(sources, roots, protected_repos, normalized=False):
             except (AuditError,ValueError,OSError,UnicodeError,RecursionError):errors['PINNED_READ_OR_LEXER_FAILED']+=1
     exact=compare(docs);relaxed=compare(docs,normalized=True) if normalized else None
     partial=bool(errors or skips or exact['limited'] or (relaxed and relaxed['limited']))
-    return {'version':'2.2.0','mode':'READ_ONLY','status':'PARTIAL' if partial else 'COMPLETE_WITHIN_DECLARED_SCOPE','files_attempted':attempts,'files_lexed':len(docs),'language_counts':dict(sorted(counts.items())),'bytes_budgeted':total,'tokens':token_count,'skipped':dict(skips),'errors':dict(errors),'exact':exact,'normalized':relaxed,'deletions':0,'limitations':['Lexical heuristics only; no syntax validity, semantic equivalence, unused-code or safe-removal proof.','Only eight declared language pools and pinned local Git blobs; comments/whitespace ignored, including possibly meaningful whitespace.','No raw source, no target execution or network; finite budgets can reduce coverage.','Optional Pygments 2.20.0 in a resource-limited Unix child; unsupported runtime fails closed.']}
+    return {'version':'2.3.0','mode':'READ_ONLY','status':'PARTIAL' if partial else 'COMPLETE_WITHIN_DECLARED_SCOPE','files_attempted':attempts,'files_lexed':len(docs),'language_counts':dict(sorted(counts.items())),'bytes_budgeted':total,'tokens':token_count,'skipped':dict(skips),'errors':dict(errors),'exact':exact,'normalized':relaxed,'deletions':0,'limitations':['Lexical heuristics only; no syntax validity, semantic equivalence, unused-code or safe-removal proof.','Only nine declared language pools and pinned local Git blobs; comments/whitespace ignored, including possibly meaningful whitespace.','No raw source, no target execution or network; finite budgets can reduce coverage.','Optional Pygments 2.20.0 in a resource-limited Unix child; unsupported runtime fails closed.']}
 
 
 def main(argv=None):

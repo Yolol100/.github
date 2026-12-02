@@ -1,4 +1,4 @@
-# Repository Audit 2.2.0
+# Repository Audit 2.3.0
 
 A central read-only scanner with a dependency-free metadata core and an optional pinned lexical scanner for trusted Git snapshots. It complements the existing repository standards; it does not change repository metadata, permissions, source files, commits, or GitHub Actions settings. Use it from an authorized cloud workspace without a desktop browser or computer. Keep this implementation in one place.
 
@@ -58,7 +58,7 @@ Use the trusted current date supplied by the controller. An optional --waivers f
 
 ## Optional multilingual lexical analysis (2.2.0)
 
-The independent lexical scanner is opt-in. It compares windows of at least 40 language tokens spanning at least five lines using SHA-256 token fingerprints and exact sequence comparison. It covers PHP, JavaScript (including mjs/cjs), TypeScript, JSX, TSX, Lua, Bash and PowerShell. Python AST analysis remains in extended_audit.py. Pools are kept separate; this is lexical review evidence, not semantic equivalence, syntax validation or unused-code proof. Optional normalized comparison treats identifiers and literals as placeholders and is advisory only. Protected legacy and test paths remain protected. No automatic refactor, deletion, target execution, checkout, or network access occurs.
+The independent lexical scanner is opt-in. It compares windows of at least 40 language tokens spanning at least five lines using SHA-256 token fingerprints and exact sequence comparison. It covers PHP, JavaScript (including mjs/cjs), TypeScript, JSX, TSX, Lua, Bash, PowerShell and Python. Python AST analysis remains separate in extended_audit.py. Pools are kept separate; this is lexical review evidence, not semantic equivalence, syntax validation or unused-code proof. Optional normalized comparison treats identifiers and literals as placeholders and is advisory only. Protected legacy and test paths remain protected. No automatic refactor, deletion, target execution, checkout, or network access occurs.
 
 In a trusted isolated Linux workspace with an approved installed wheel:
 
@@ -72,3 +72,15 @@ The wheel is pinned to the locally verified Pygments 2.20.0, not an automaticall
 The separate GitHub Actions lexer job installs only the hash-locked wheel in a temporary venv with contents: read, no saved credentials, no admin secret and synthetic/temporary Git fixtures only. The core suite remains dependency-free. No target repository or public audit report is uploaded.
 
 References: https://pygments.org/docs/lexers/ ; https://pygments.org/docs/security/ ; https://pypi.org/project/Pygments/2.20.0/ ; https://jscpd.dev/concepts/how-detection-works .
+
+## Portfolio review across batches (2.3.0)
+
+    python3 -B portfolio_audit.py --repo project /approved/project COMMIT_SHA --batch-size 40 --normalized
+
+Repeat --repo LABEL ROOT COMMIT_SHA for authorized, already present trusted Git repositories. The temporary SQLite index compares every processed batch and repository within one invocation. Per-file receipts give the pinned blob, outcome and bounded diagnostic code; scope hash binds the input inventory and policy. Each input file must be a supported tracked blob. No acquisition, checkout, target-code execution, publication, deletion, or automatic refactoring. Report paths and fingerprints remain private. A GENERATED_OR_VENDOR_CANDIDATE hint is advisory. Fixed overlapping token-window groups are not independent maximal clones, semantic equivalence, or safe-removal findings. Inspect actual source and verify dependencies and relevant behavior before changing code.
+
+Limits: 2,000 attempted files, 24 MiB source bytes, 2 million windows, 512 MiB SQLite main database, 510-second scan and 60-second comparison budgets. The initial Git inventory and individual bounded reads can add time; the database limit is not a total disk quota for SQLite helper files. The existing 256 KiB per-file and 20,000-token lexer limits, 5-second wall timeout, 3-second CPU and 256 MiB address-space limits remain. No weakened fallback. Exit 2/PARTIAL explicitly reports incomplete eligible-file coverage or comparison. Unsupported extensions and sensitive-name exclusions are counted separately; complete means only the declared scope. Python lexical analysis is separate from Python AST analysis. Whitespace/comment filtering may lose meaningful differences. This is not an OS sandbox and does not allow untrusted repository execution. No durable resume or full unused-code analysis is claimed.
+
+    python3 -B -m unittest -v test_multilingual_audit test_portfolio_audit
+
+CI runs only generic synthetic fixtures and temporary Git repositories, not customer targets. The existing dependency-free core and hash-pinned optional lexer wheel remain unchanged.
