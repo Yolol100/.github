@@ -113,6 +113,18 @@ try{
   await check('fresh DNS and normal native read after cancellation',async()=>{
     const n=queries;assert.deepEqual(await (await transport().fetch(request())).json(),{fixture:true});assert.equal(queries,n+1);
   });
+  await check('expired broker approval blocks native DNS',async()=>{
+    const n=queries,b=calls.length,c=issued;
+    await blocked(()=>transport().fetch(request(),{approvalExpiresAt:Date.now()}));
+    assert.equal(queries,n);assert.equal(calls.length,b);assert.equal(issued,c);
+  });
+  await check('broker approval deadline bounds a stalled real HTTPS socket',async()=>{
+    mode='slow';const b=calls.length,c=closed;const start=performance.now();
+    const expiry=Date.now()+600;
+    await blocked(()=>transport().fetch(request(),{approvalExpiresAt:expiry}));
+    assert(performance.now()-start<2200,'approval deadline shorter than transport timeout');
+    assert.equal(calls.length,b+1);await eventually(()=>closed>c);mode='valid';
+  });
   console.log('NATIVE_PINNED_TLS_ACCEPTANCE '+checks+' PASS synthetic-only, isolated network');
 }finally{
   resolver.cancel();dns.close();for(const server of servers){server.closeAllConnections();await new Promise(done=>server.close(done));}

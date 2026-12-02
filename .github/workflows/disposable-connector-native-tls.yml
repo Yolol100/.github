@@ -18,15 +18,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Yolol100/wordpressconnector
-          ref: 04f57ec26c110a377e7bf570f286e75425fb98bf
+          ref: f11c5a8ba18fd9d33a326b3c93218ba786f87ed2
           path: connector-fixture
           persist-credentials: false
       - name: Exact source, isolated synthetic DNS and native TLS
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C connector-fixture rev-parse HEAD)" = 04f57ec26c110a377e7bf570f286e75425fb98bf
-          test "$(git -C connector-fixture rev-parse HEAD:central-mcp/src/pinned-site-transport.mjs)" = 052996a3c3aafcedd4f5627efa6808b43408a19b
+          test "$(git -C connector-fixture rev-parse HEAD)" = f11c5a8ba18fd9d33a326b3c93218ba786f87ed2
+          test "$(git -C connector-fixture rev-parse HEAD:central-mcp/src/pinned-site-transport.mjs)" = 4e88c0984f29717ab41ba50e6f2d5de088d8370a
           node --check tools/disposable-connector-tls-qa/native.mjs
           umask 077
           d="$(mktemp -d "$RUNNER_TEMP/connector-tls-XXXXXX")"
@@ -52,3 +52,41 @@ jobs:
           sudo ip netns exec "$ns" sysctl -w net.ipv4.ip_unprivileged_port_start=0 >/dev/null
           echo 'PASS isolated namespace: no external network route'
           sudo ip netns exec "$ns" runuser -u "$(id -un)" -- env -i PATH=/usr/bin:/bin NODE_EXTRA_CA_CERTS="$d/ca.crt" "$(command -v node)" "$PWD/tools/disposable-connector-tls-qa/native.mjs" "$PWD/connector-fixture" "$d"
+  central-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Yolol100/wordpressconnector
+          ref: f11c5a8ba18fd9d33a326b3c93218ba786f87ed2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.3'
+      - name: Verify exact candidate and complete unit and runtime suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f11c5a8ba18fd9d33a326b3c93218ba786f87ed2
+          test "$(git rev-parse HEAD:central-mcp/src/site-read-broker.mjs)" = 1165677c7474060b6684b8dfd5a7eba0f384200d
+          test "$(git rev-parse HEAD:central-mcp/src/pinned-site-transport.mjs)" = 4e88c0984f29717ab41ba50e6f2d5de088d8370a
+          test "$(git rev-parse HEAD:central-mcp/test/site-read-broker.test.mjs)" = 0d52f358789cf823505f3a0666b03ff083dbb16c
+          cd central-mcp
+          npm ci --no-audit --no-fund
+          npm ci --prefix auth --no-audit --no-fund
+          npm run verify
+          npm run test:runtime
+          npm run test:runtime -- --staging
+          npm run test:runtime -- --broker
+          npm run test:runtime -- --staging --broker
+      - name: Verify staging packages without deploying
+        working-directory: central-mcp
+        env:
+          CENTRAL_STAGING_D1_ID: '20000000-1111-4222-8333-444444444444'
+          CENTRAL_STAGING_KV_ID: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          CENTRAL_STAGING_GITHUB_CLIENT_ID: 'FixtureStagingClient'
+          CENTRAL_STAGING_GITHUB_USER_ID: '123456789'
+        run: |
+          ./node_modules/.bin/cf deploy --mode staging --dry-run --no-provision
+          (cd auth && ../node_modules/.bin/cf deploy --mode staging --dry-run --no-provision)
