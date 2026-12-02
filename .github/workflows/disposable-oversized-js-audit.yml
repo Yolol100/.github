@@ -1,4 +1,4 @@
-name: Disposable oversized public JavaScript audit
+name: Disposable independent public JS parser comparison
 on:
   pull_request:
     paths:
@@ -9,32 +9,30 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 11
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - name: Install existing hash-pinned lexer
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/oversized-lexer"
-          "$RUNNER_TEMP/oversized-lexer/bin/python" -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://pypi.org/simple -r tools/repository-audit/requirements-lexers.txt
-      - name: Bounded target diagnostic and private encrypted result
+      - name: Verified parser and independent pinned-source comparison
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          d="$(mktemp -d "$RUNNER_TEMP/oversized-audit-XXXXXX")"
+          d="$(mktemp -d "$RUNNER_TEMP/js-parser-XXXXXX")"
           trap 'rm -rf -- "$d"' EXIT
-          "$RUNNER_TEMP/oversized-lexer/bin/python" tools/repository-audit/temporary-oversized/probe.py tools/repository-audit/temporary-oversized/public-snapshots.json "$d/report.json"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 60 --max-filesize 3000000 -o "$d/acorn.tgz" https://registry.npmjs.org/acorn/-/acorn-8.15.0.tgz
+          test "$(openssl dgst -sha512 -binary "$d/acorn.tgz" | openssl base64 -A)" = 'NZyJarBfL7nWwIq+FDL6Zp/yHEhePMNnnJ0y3qfieCrmNvYct8uvtiV41UvlSe6apAfk0fY1FbWx+NwfmpvtTg=='
+          tar -xOf "$d/acorn.tgz" package/dist/acorn.js > "$d/acorn.cjs"
+          node --max-old-space-size=96 tools/repository-audit/temporary-oversized/acorn-worker.cjs "$d/acorn.cjs" --selftest
+          python3 -B tools/repository-audit/temporary-oversized/acorn-probe.py tools/repository-audit/temporary-oversized/public-snapshots.json "$d/acorn.cjs" "$d/report.json"
           gzip -n -9 -c "$d/report.json" > "$d/report.gz"
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$d/report.gz" -out "$RUNNER_TEMP/oversized-report.der" tools/repository-audit/temporary-oversized/receiver.crt
       - name: Retain only encrypted report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: oversized-public-js-encrypted-report
+          name: public-js-acorn-encrypted-report
           path: ${{ runner.temp }}/oversized-report.der
           if-no-files-found: error
           retention-days: 1
