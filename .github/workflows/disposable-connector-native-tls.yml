@@ -1,0 +1,54 @@
+name: Disposable Connector native HTTPS and DNS acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/disposable-connector-native-tls.yml'
+      - 'tools/disposable-connector-tls-qa/**'
+permissions:
+  contents: read
+jobs:
+  native-tls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Yolol100/wordpressconnector
+          ref: 04f57ec26c110a377e7bf570f286e75425fb98bf
+          path: connector-fixture
+          persist-credentials: false
+      - name: Exact source, isolated synthetic DNS and native TLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C connector-fixture rev-parse HEAD)" = 04f57ec26c110a377e7bf570f286e75425fb98bf
+          test "$(git -C connector-fixture rev-parse HEAD:central-mcp/src/pinned-site-transport.mjs)" = 052996a3c3aafcedd4f5627efa6808b43408a19b
+          node --check tools/disposable-connector-tls-qa/native.mjs
+          umask 077
+          d="$(mktemp -d "$RUNNER_TEMP/connector-tls-XXXXXX")"
+          ns="wa-fixture-$GITHUB_RUN_ID"
+          trap 'sudo ip netns del "$ns" 2>/dev/null || true; rm -rf -- "$d"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Disposable Fixture CA' -keyout "$d/ca.key" -out "$d/ca.crt" -addext 'basicConstraints=critical,CA:TRUE' >/dev/null 2>&1
+          issue() {
+            local name="$1" dns="$2"
+            openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$dns" -keyout "$d/$name.key" -out "$d/$name.csr" >/dev/null 2>&1
+            printf 'subjectAltName=DNS:%s\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n' "$dns" > "$d/ext"
+            openssl x509 -req -in "$d/$name.csr" -CA "$d/ca.crt" -CAkey "$d/ca.key" -CAcreateserial -days 1 -extfile "$d/ext" -out "$d/$name.crt" >/dev/null 2>&1
+          }
+          issue good fixture.example.com
+          issue wrong wrong.example.com
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=fixture.example.com' -keyout "$d/untrusted.key" -out "$d/untrusted.crt" -addext 'subjectAltName=DNS:fixture.example.com' >/dev/null 2>&1
+          sudo ip netns add "$ns"
+          sudo ip netns exec "$ns" ip link set lo up
+          for addr in 93.184.216.34 93.184.216.35 93.184.216.36 93.184.216.37; do
+            sudo ip netns exec "$ns" ip addr add "$addr/32" dev lo
+          done
+          test -z "$(sudo ip netns exec "$ns" ip route show default)"
+          if sudo ip netns exec "$ns" ip route get 1.1.1.1 >/dev/null 2>&1; then exit 1; fi
+          sudo ip netns exec "$ns" sysctl -w net.ipv4.ip_unprivileged_port_start=0 >/dev/null
+          echo 'PASS isolated namespace: no external network route'
+          sudo ip netns exec "$ns" runuser -u "$(id -un)" -- env -i PATH=/usr/bin:/bin NODE_EXTRA_CA_CERTS="$d/ca.crt" "$(command -v node)" "$PWD/tools/disposable-connector-tls-qa/native.mjs" "$PWD/connector-fixture" "$d"
