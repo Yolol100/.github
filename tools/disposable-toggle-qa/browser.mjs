@@ -159,6 +159,11 @@ try {
   const toggle=row+":nth-child(2) input[type=checkbox]";
   const master=row+":nth-child(1) input[type=checkbox]";
   const save=".soocool-save-row--delivery button";
+  const slotToggle=row+":nth-child(3) input[type=checkbox]";
+  const horizon=row+":nth-child(4) input[type=number]";
+  const holidays=row+":nth-child(5) input[type=text]";
+  const annual=row+":nth-child(6) input[type=text]";
+  const annualLabel="Jaarlijks terugkerende geblokkeerde datums";
   const label="Niet-beschikbare bezorgdatums verbergen";
   const keyName="checkout_delivery_hide_unavailable_dates";
   const js=s=>JSON.stringify(s);
@@ -177,7 +182,19 @@ try {
     await send("Input.dispatchKeyEvent",{type:"keyUp",...args});
     await delay(150);
   }
-  const remote=()=>evaluate("window.wp.apiFetch({path:'/soocool/v1/settings'}).then(s=>({hidden:s."+keyName+",enabled:s.checkout_delivery_enabled,slots:s.checkout_delivery_hide_unavailable_slots}))");
+  const remote=()=>evaluate("window.wp.apiFetch({path:'/soocool/v1/settings'}).then(s=>({hidden:s."+keyName+",enabled:s.checkout_delivery_enabled,slots:s.checkout_delivery_hide_unavailable_slots,horizon:s.checkout_delivery_days_ahead,holidays:s.checkout_delivery_holidays,annual:s.checkout_delivery_recurring_holidays,schedule:s.checkout_delivery_schedule,fees:[s.checkout_delivery_netherlands_surcharge_amount,s.checkout_delivery_netherlands_evening_surcharge_amount,s.checkout_delivery_belgium_surcharge_amount,s.checkout_delivery_belgium_evening_surcharge_amount,s.checkout_delivery_fee_taxable,s.checkout_delivery_fee_tax_class]}))");
+  async function setText(s,value){
+    value=String(value);
+    check(await evaluate("(()=>{const n="+q(s)+";if(!n||n.disabled)return false;n.scrollIntoView({block:'center'});n.focus();n.select();return document.activeElement===n;})()"),"native input focus");
+    if(value){
+      await send("Input.insertText",{text:value});
+    }else{
+      const args={key:"Backspace",code:"Backspace",windowsVirtualKeyCode:8,nativeVirtualKeyCode:8};
+      await send("Input.dispatchKeyEvent",{type:"rawKeyDown",...args});
+      await send("Input.dispatchKeyEvent",{type:"keyUp",...args});
+    }
+    await waitFor(q(s)+".value==="+js(value),"edited input readback");
+  }
   async function reload(){
     const time=await evaluate("performance.timeOrigin");
     await send("Page.reload",{ignoreCache:true});
@@ -221,9 +238,41 @@ try {
   check((await remote()).hidden===true,"on persisted through native authenticated REST save");
   await reload();
   check(await checked(toggle),"on survives fresh browser reload");
+  check(titles.length===6&&titles[4]==="Geblokkeerde datums / feestdagen"&&titles[5]===annualLabel,"annual exclusions are immediately after one-time holidays");
+  check(await evaluate("(()=>{const n="+q(annual)+";return n&&([...n.labels].some(l=>l.textContent.trim()==="+js(annualLabel)+")||n.getAttribute('aria-label')==="+js(annualLabel)+");})()"),"annual field has native accessible name");
+  check(baseline.annual===""&&await evaluate(q(annual)+".value===''"),"annual field defaults empty");
+  await setText(annual,"02-30");
+  await waitFor(q(annual)+".getAttribute('aria-invalid')==='true' && "+q(save)+".disabled","invalid annual date prevents save");
+  check((await remote()).annual==="","invalid unsaved input cannot mutate settings");
+  await setText(annual,"12-25, 02-29, 01-01, 12-25");
+  await waitFor(q(annual)+".getAttribute('aria-invalid')==='false' && !"+q(save)+".disabled","valid recurring exclusions enable save");
+  await setText(horizon,45);
+  await setText(holidays,"2026-12-24");
+  await keyboard(slotToggle);
+  await waitFor("!"+q(slotToggle)+".checked && !"+q(save)+".disabled","other general settings can be edited");
+  check(JSON.stringify(await remote())===JSON.stringify(baseline),"all staged inputs remain unsaved until explicit save");
+  await click(save);
+  await waitFor(q(save)+".disabled","combined general settings save completes");
+  const updated=await remote();
+  check(updated.annual==="01-01, 02-29, 12-25","annual exclusions persisted, sorted and deduplicated");
+  check(updated.horizon===45&&updated.holidays==="2026-12-24"&&updated.slots===false&&updated.hidden===baseline.hidden&&updated.enabled===baseline.enabled,"existing general controls persisted correctly");
+  check(JSON.stringify(updated.schedule)===JSON.stringify(baseline.schedule)&&JSON.stringify(updated.fees)===JSON.stringify(baseline.fees),"schedule rules and all surcharge settings preserved");
+  await reload();
+  check(await evaluate(q(annual)+".value==='01-01, 02-29, 12-25' && "+q(horizon)+".value==='45' && "+q(holidays)+".value==='2026-12-24' && !"+q(slotToggle)+".checked"),"all edited general fields survive reload");
+  await capture("desktop-jaarlijks.png");
+  await setText(annual,baseline.annual);
+  await setText(horizon,baseline.horizon);
+  await setText(holidays,baseline.holidays);
+  await keyboard(slotToggle);
+  await waitFor("!"+q(save)+".disabled","restore prior settings ready");
+  await click(save);
+  await waitFor(q(save)+".disabled","fixture settings restored");
+  await reload();
+  check(JSON.stringify(await remote())===JSON.stringify(baseline),"original configuration restored exactly");
   await keyboard(master);
   await waitFor(q(toggle)+".disabled","dependent option disabled when checkout feature off");
   check(await checked(toggle),"master off preserves visibility setting");
+  check(await evaluate(q(annual)+".disabled && "+q(holidays)+".disabled && "+q(horizon)+".disabled && "+q(slotToggle)+".disabled"),"all dependent delivery settings disabled consistently");
   await keyboard(master);
   await waitFor("!"+q(toggle)+".disabled && "+q(save)+".disabled","master on restores clean state");
   const after=await remote();
@@ -233,12 +282,14 @@ try {
   check(await evaluate("innerWidth===390"),"mobile viewport applied");
   check(await evaluate("(()=>{const n="+q(row+":nth-child(2)")+";const r=n.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()"),"new settings row fits narrow admin layout");
   check(await evaluate(q(toggle)+".getClientRects().length>0 && !"+q(toggle)+".disabled"),"mobile toggle available");
-  await capture("mobiel-aan.png");
+  check(await evaluate("(()=>{const n="+q(row+":nth-child(6)")+";const r=n.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1;})()"),"annual field fits narrow admin layout");
+  check(await evaluate(q(annual)+".getClientRects().length>0 && !"+q(annual)+".disabled"),"annual field usable on mobile");
+  await capture("mobiel-jaarlijks.png");
   check(answers.length===0,"expected dialogs reconciled");
   await Promise.all([...interceptions]);
   if(fatal)throw fatal;
   assert(requests>5,"Expected actual browser network traffic.");
-  console.log("NATIVE_TOGGLE_ACCEPTANCE "+checks+" PASS");
+  console.log("NATIVE_ANNUAL_SETTINGS_ACCEPTANCE "+checks+" PASS");
 }finally{
   if(socket&&socket.readyState===WebSocket.OPEN)socket.close();
   for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error("Driver closed."));}

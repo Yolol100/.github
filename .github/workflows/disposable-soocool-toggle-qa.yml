@@ -1,4 +1,4 @@
-name: Disposable SooCool date visibility settings QA
+name: Disposable SooCool annual holiday and general settings QA
 on:
   pull_request:
     paths:
@@ -16,10 +16,10 @@ jobs:
         include:
           - kind: soo
             repo: Yolol100/soocool-for-woocommerce
-            ref: f96ebe31b381eff59d8e2b3a68bc075e1152b81e
+            ref: 1f950f07c956e759e0da7c1c39e0e80b776ba714
             slug: soocool-for-woocommerce
             file: assets/build/admin.js
-            blob: 49d48f7442843c93dfc1b182bc24efd68fb1b06b
+            blob: eeeed0114f88b9de39f769a8a7280c665573cbca
             wp: '7.1.4'
     services:
       mysql:
