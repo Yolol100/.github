@@ -140,4 +140,17 @@ jobs:
             sleep 1
           done
           curl -fsS --max-time 5 http://127.0.0.1:8765/wp-login.php >/dev/null
-          node tools/disposable-dialog-qa/browser.mjs "$KIND"
+          test "$(wp option get home)" = http://127.0.0.1:8765
+          test "$(wp option get siteurl)" = http://127.0.0.1:8765
+          jar="$runtime/admin.cookies"
+          curl -fsS --max-time 15 -c "$jar" http://127.0.0.1:8765/wp-login.php -o /dev/null
+          curl -fsS --max-time 20 -b "$jar" -c "$jar" \
+            --data-urlencode 'log=admin' \
+            --data-urlencode 'pwd=disposable-ci-password' \
+            --data-urlencode 'redirect_to=http://127.0.0.1:8765/wp-admin/' \
+            --data-urlencode 'testcookie=1' \
+            http://127.0.0.1:8765/wp-login.php -o /dev/null
+          curl -fsS --max-time 20 -b "$jar" http://127.0.0.1:8765/wp-admin/ -o "$runtime/admin.html"
+          grep -q 'id="wpadminbar"' "$runtime/admin.html" || { echo 'Disposable HTTP login did not reach admin dashboard'; exit 1; }
+          echo 'PASS real disposable HTTP login and admin readback'
+          WA_DIALOG_QA_COOKIE_JAR="$jar" node tools/disposable-dialog-qa/browser.mjs "$KIND"

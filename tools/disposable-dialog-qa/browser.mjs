@@ -119,10 +119,27 @@ try {
   await send("Runtime.enable");
   await send("Network.enable");
   await send("Fetch.enable",{patterns:[{urlPattern:"*",requestStage:"Request"}]});
-  await send("Page.navigate",{url:origin+"/wp-login.php"});
-  await waitFor("!!document.querySelector('#user_login') && !!document.querySelector('#user_pass')","login form");
-  await evaluate("document.querySelector('#user_login').value='admin';document.querySelector('#user_pass').value='disposable-ci-password';document.querySelector('#loginform').submit();true");
+  // Use only a real authenticated session issued by the disposable local WordPress login.
+  const jar=process.env.WA_DIALOG_QA_COOKIE_JAR;
+  assert(jar && resolve(jar).startsWith(resolve(root)+"/dialog-wp-"),"Fixture-local cookie jar required");
+  let installed=0;
+  for(const raw of (await readFile(jar,"utf8")).split(/\r?\n/)){
+    const httpOnly=raw.startsWith("#HttpOnly_");
+    if(!raw || (raw.startsWith("#")&&!httpOnly))continue;
+    const row=(httpOnly?raw.slice("#HttpOnly_".length):raw).split("\t");
+    assert(row.length===7 && row[0]==="127.0.0.1" && row[1]==="FALSE","Fixture cookie must be loopback host-only");
+    const [, , path, secure, expiration, name, value]=row;
+    assert(path.startsWith("/") && secure==="FALSE" && /^wordpress_(?:logged_in_)?[a-f0-9]{32}$|^wordpress_test_cookie$/.test(name),"Unexpected fixture cookie");
+    const args={url:origin+path,name,value,path,httpOnly,secure:false};
+    if(Number(expiration)>0)args.expires=Number(expiration);
+    const result=await send("Network.setCookie",args);
+    assert(result.success,"Fixture cookie rejected");
+    installed++;
+  }
+  assert(installed>=2,"Expected genuine authenticated WordPress cookies");
+  await send("Page.navigate",{url:origin+"/wp-admin/"});
   await waitFor("location.pathname.startsWith('/wp-admin') && !!document.querySelector('#wpadminbar')","authenticated WordPress admin");
+  console.log("PASS authenticated disposable WordPress admin with genuine fixture session");
 
   async function go(path,ready,label){
     const nav=await send("Page.navigate",{url:origin+path});
