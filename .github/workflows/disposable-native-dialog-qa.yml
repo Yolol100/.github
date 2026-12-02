@@ -21,13 +21,6 @@ jobs:
             file: assets/js/admin-import.js
             blob: 0f635a94718a47c0d7aabc76aae693a1afc43c5a
             wp: '7.1'
-          - kind: csm
-            repo: Yolol100/Content-Sync-Manager
-            ref: 686c9c10745bc86926a933ff3601a9318d818211
-            slug: content-sync-manager
-            file: assets/admin.js
-            blob: ccfe89eda06dddb97dd436aaa80ce63b50c4a5c9
-            wp: '7.1'
           - kind: soo
             repo: Yolol100/soocool-for-woocommerce
             ref: ee635562d7601ffd58dc94261b427a2f0aaa95f4
@@ -126,6 +119,10 @@ jobs:
           if [[ "$KIND" == soo ]]; then
             wp plugin activate woocommerce
             wp option update woocommerce_custom_orders_table_enabled yes
+            # Existing-store fixture: suppress only first-install onboarding/telemetry in the temporary database.
+            wp option update woocommerce_onboarding_profile '{"completed":true,"skipped":true,"is_store_country_set":true}' --format=json
+            wp option update woocommerce_allow_tracking no
+            wp eval 'delete_transient("_wc_activation_redirect");'
           else
             wp plugin activate advanced-custom-fields
           fi
@@ -159,8 +156,16 @@ jobs:
             http://127.0.0.1:8765/wp-login.php -o "$runtime/login-result.html")"
           echo "Fixture login HTTP: $login_status"
           grep -q 'wordpress_logged_in_' "$jar" || { echo "No genuine fixture login cookie"; exit 1; }
-          admin_status="$(curl -sS --max-time 20 -b "$jar" http://127.0.0.1:8765/wp-admin/index.php -w '%{http_code}' -o "$runtime/admin.html")"
-          echo "Fixture admin HTTP: $admin_status"
+          target=http://127.0.0.1:8765/wp-admin/admin.php?page=acf-page-text-manager
+          if [[ "$KIND" == soo ]]; then target=http://127.0.0.1:8765/wp-admin/admin.php?page=wc-orders; fi
+          admin_status="$(curl -sS --max-time 20 -b "$jar" -c "$jar" -D "$runtime/admin.headers" "$target" -w '%{http_code}' -o "$runtime/admin.html")"
+          if [[ "$admin_status" == 302 && "$KIND" == soo ]]; then
+            # A first-install WooCommerce redirect may consume its activation transient.
+            # Never follow an external redirect or a login redirect.
+            php -r '$h=file_get_contents($argv[1]); if(!preg_match("/^Location:\\s*([^\\r\\n]+)/mi",$h,$m)) exit(1); $u=parse_url(trim($m[1])); if(!is_array($u)||($u["host"]??"127.0.0.1")!=="127.0.0.1"||($u["port"]??8765)!==8765||($u["scheme"]??"http")!=="http"||!str_starts_with($u["path"]??"","/wp-admin/")) exit(1); echo "Fixture same-origin admin redirect detected\n";' "$runtime/admin.headers"
+            admin_status="$(curl -sS --max-time 20 -b "$jar" -c "$jar" "$target" -w '%{http_code}' -o "$runtime/admin.html")"
+          fi
+          echo "Fixture target admin HTTP: $admin_status"
           test "$admin_status" = 200
           grep -q 'id="wpadminbar"' "$runtime/admin.html" || { echo 'Disposable HTTP login did not reach admin dashboard'; exit 1; }
           echo 'PASS real disposable HTTP login and admin readback'

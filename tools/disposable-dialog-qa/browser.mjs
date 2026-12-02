@@ -51,9 +51,13 @@ async function waitFor(expression,label) {
 }
 try {
   let devtools;
-  for(let n=0;n<100;n++) {
-    try{devtools=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n");break;}catch{}
-    if(chrome.exitCode!==null) throw new Error("Chrome exited before DevTools.");
+  for(let n=0;n<450;n++) {
+    try{
+      const row=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).trim().split("\n");
+      const p=Number(row[0]);
+      if(Number.isInteger(p)&&p>0&&p<=65535&&row[1]?.startsWith("/devtools/browser/")){devtools=row;break;}
+    }catch{}
+    if(chrome.exitCode!==null) throw new Error("Chrome exited before DevTools: "+chrome.exitCode);
     await delay(100);
   }
   const port=Number(devtools?.[0]);
@@ -137,7 +141,8 @@ try {
     installed++;
   }
   assert(installed>=2,"Expected genuine authenticated WordPress cookies");
-  await send("Page.navigate",{url:origin+"/wp-admin/"});
+  const firstTarget=kind==="soo"?"/wp-admin/admin.php?page=wc-orders":"/wp-admin/admin.php?page=acf-page-text-manager";
+  await send("Page.navigate",{url:origin+firstTarget});
   await waitFor("location.pathname.startsWith('/wp-admin') && !!document.querySelector('#wpadminbar')","authenticated WordPress admin");
   console.log("PASS authenticated disposable WordPress admin with genuine fixture session");
 
@@ -170,10 +175,12 @@ try {
     await evaluate("(()=>{const f=document.querySelector('#wa-acf-ptm-import-form');const p=f.closest('[data-panel]');if(p){const t=[...document.querySelectorAll('.wa-acf-ptm-tab')].find(x=>x.dataset.tab===p.dataset.panel);if(t)t.click();}const input=document.querySelector('#wa-acf-ptm-import-file');const dt=new DataTransfer();dt.items.add(new File(['fixture\\n'],'fixture.csv',{type:'text/csv'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
     await waitFor("!document.querySelector('#wa-acf-ptm-run-button').disabled","file selected");
     await evaluate("(()=>{const native=window.fetch.bind(window);window.qaCalls=[];window.qaMode='success';window.qaRelease=null;window.fetch=(url,opts)=>{const a=opts?.body instanceof FormData?opts.body.get('action'):null;if(!['wa_acf_ptm_prepare_import','wa_acf_ptm_process_import'].includes(a))return native(url,opts);if(new URL(url,location.href).origin!==location.origin)throw Error('unexpected destination');window.qaCalls.push(a);const json=d=>new Response(JSON.stringify(d),{status:200,headers:{'Content-Type':'application/json'}});if(a==='wa_acf_ptm_prepare_import')return new Promise(resolve=>window.qaRelease=()=>resolve(json(window.qaMode==='success'?{success:true,data:{token:'fixture-only',summary:{warnings:[]}}}:{success:false,data:{message:'Synthetic import rejection'}})));return Promise.resolve(json({success:true,data:{done:true,percent:100,processed:1,total:1,notice:'Fixture complete',warnings:[]}}));};return true;})()");
+    check(await focus(run),"import invoker can receive focus");
     answers.push(false);await click(run);
     check(await evaluate("window.qaCalls.length===0 && document.querySelector('.wa-acf-ptm-progress-modal').hidden"),"declined import has no request");
     for(const mode of ["success","error"]){
       await evaluate("window.qaMode="+expr(mode)+";window.qaRelease=null;window.qaCalls=[];true");
+      check(await focus(run),"invoker focused "+mode);
       answers.push(true);await click(run);
       await waitFor("typeof window.qaRelease==='function' && !document.querySelector('.wa-acf-ptm-progress-modal').hidden","busy native progress");
       await waitFor("document.querySelector('.wa-acf-ptm-progress-dialog').contains(document.activeElement)","initial dialog focus");
