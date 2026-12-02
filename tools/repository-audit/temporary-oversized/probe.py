@@ -177,6 +177,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix='oversized-public-js-') as d:
         report=run(items,Path(d))
     assert report['counts']['eligible']==8 or report['failures'], 'Missing gap coverage'
-        Path(sys.argv[2]).write_text(json.dumps(report,ensure_ascii=True,separators=(',',':')))
+    Path(sys.argv[2]).write_text(json.dumps(report,ensure_ascii=True,separators=(',',':')))
     print(json.dumps({'target_lex_status':report['target']['status'],'target_tokens':report['target'].get('tokens'),'target_syntax':report['target']['syntax_check_pass'],'counts':report['counts'],'matching_files':len(report['matching_files']),'failures':len(report['failures'])},separators=(',',':')))
 if __name__=='__main__':main()
