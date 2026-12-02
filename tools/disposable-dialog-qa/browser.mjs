@@ -228,7 +228,7 @@ try {
     check(await focus(trigger),"native sync control receives focus");
     await click(trigger);
     try{await waitFor("document.activeElement.matches('.soocool-confirm-cancel')","initial cancel focus");}catch(e){
-      console.log("SooCool native diagnostic "+JSON.stringify(await evaluate("({dialog:!!document.querySelector('.soocool-confirm-modal'),cancel:!!document.querySelector('.soocool-confirm-cancel'),triggerFocused:document.activeElement.matches('[data-soocool-manual-sync]'),focusTag:document.activeElement.tagName,script:!!document.querySelector('script[src*=\\"/assets/admin/order-actions.js\\"]'),config:!!window.sooCoolOrderActions})")));
+      console.log("SooCool native diagnostic "+JSON.stringify(await evaluate("({dialog:!!document.querySelector('.soocool-confirm-modal'),cancel:!!document.querySelector('.soocool-confirm-cancel'),triggerFocused:document.activeElement.matches('[data-soocool-manual-sync]'),focusTag:document.activeElement.tagName,script:!!document.querySelector('script[src*=\"/assets/admin/order-actions.js\"]'),config:!!window.sooCoolOrderActions})")));
       throw e;
     }
     await cycles(m);await key("Escape");
