@@ -27,5 +27,5 @@ jobs:
       - name: Syntax and regression tests
         working-directory: tools/repository-audit
         run: |
-          python3 -m py_compile duplicate_audit.py extended_audit.py test_duplicate_audit.py test_extended_audit.py
+          python3 -m py_compile duplicate_audit.py extended_audit.py test_duplicate_audit.py test_extended_audit.py review_plan.py test_review_plan.py
           python3 -m unittest -v

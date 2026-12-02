@@ -1,4 +1,4 @@
-# Repository Audit 2.0.0
+# Repository Audit 2.1.0
 
 A central, dependency-free read-only scanner for trusted Git snapshots. It complements the existing repository standards; it does not change repository metadata, permissions, source files, commits, or GitHub Actions settings. Use it from an authorized cloud workspace without a desktop browser or computer. Keep this implementation in one place.
 
@@ -49,3 +49,9 @@ Primary references:
 - https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations
 
 Release boundary: merge only after review and successful CI. The controller's installed skill, central admin configuration, existing workflows and all target repositories remain unchanged by this candidate. Rollback: reject or revert the isolated review commit; no existing source files are overwritten.
+
+## Review queue (2.1.0)
+
+    python3 review_plan.py --manifest /approved/current-trees.json --base-manifest /approved/base-trees.json --as-of YYYY-MM-DD
+
+Use the trusted current date supplied by the controller. An optional --waivers file contains a JSON array with exact group fingerprint, ticket (owner/repo#number), expires (ISO date), and reason (compatibility, migration, distribution, or independent_runtime). The maximum forward horizon is 90 days. Changed group membership invalidates the match. Ticket references are declared, not authenticated owner approvals; expired and unmatched declarations are reported. No waiver suppresses the new-active-member gate. The four review priorities distinguish new active copies, existing active copies, mixed protected/active groups and fully protected groups. Every row requires owner, entrypoint, dependency, license, packaging and rollback/regression review; no automatic deletion is allowed. Use --fail-on-new only as an explicitly approved opt-in gate. Findings remain private run evidence.
