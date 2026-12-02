@@ -147,12 +147,14 @@ try {
   assert(installed>=2&&authCookies>=1&&loggedInCookies>=1,"Expected genuine authenticated WordPress cookies");
   const firstTarget=kind==="soo"?"/wp-admin/admin.php?page=wc-orders":"/wp-admin/admin.php?page=acf-page-text-manager";
   await send("Page.navigate",{url:origin+firstTarget});
-  await waitFor("location.pathname.startsWith('/wp-admin') && !!document.querySelector('#wpadminbar')","authenticated WordPress admin");
+  await waitFor("document.readyState==='complete' && location.pathname.startsWith('/wp-admin') && !!document.querySelector('#wpadminbar')","authenticated WordPress admin");
   console.log("PASS authenticated disposable WordPress admin with genuine fixture session");
 
   async function go(path,ready,label){
+    const prior=await evaluate("performance.timeOrigin");
     const nav=await send("Page.navigate",{url:origin+path});
-    assert(!nav.errorText,"Navigation failed");await waitFor(ready,label);
+    assert(!nav.errorText,"Navigation failed");
+    await waitFor("performance.timeOrigin!=="+JSON.stringify(prior)+" && document.readyState==='complete' && location.href==="+JSON.stringify(origin+path)+" && ("+ready+")",label);
   }
   const expr=s=>JSON.stringify(s);
   const focus=s=>evaluate("(()=>{const x=document.querySelector("+expr(s)+");if(!x)throw Error('missing control');x.focus();return document.activeElement===x;})()");
@@ -218,9 +220,17 @@ try {
     check(await active(bt),"bulk focus restored");
   }else{
     const trigger="[data-soocool-manual-sync]",m=".soocool-confirm-modal";
-    await go("/wp-admin/admin.php?page=wc-orders","!!document.querySelector('[data-soocool-manual-sync]')","native WooCommerce HPOS orders list");
+    // First authenticated navigation already loaded this exact page. Do not
+    // race a second navigation against old DOM or attach mocks to a stale page.
+    await waitFor("location.href==="+expr(origin+"/wp-admin/admin.php?page=wc-orders")+" && document.readyState==='complete' && !!window.sooCoolOrderActions && !!document.querySelector('script[src*=\"/assets/admin/order-actions.js\"]') && Array.from(document.querySelectorAll('[data-soocool-manual-sync]')).some(x=>!x.disabled&&x.getClientRects().length)","complete native WooCommerce HPOS order page and enqueued asset");
+    check(await evaluate("!!window.sooCoolOrderActions.ajaxUrl && document.querySelector('script[src*=\"/assets/admin/order-actions.js\"]').src.startsWith(location.origin+'/')"),"expected local native script and config");
     await evaluate("(()=>{const button=document.querySelector('[data-soocool-manual-sync]');const action=button.getAttribute('data-action');if(!action)throw Error('missing fixture action');const native=window.fetch.bind(window);window.qaCalls=0;window.fetch=(url,opts)=>{if(typeof opts?.body==='string'&&new URLSearchParams(opts.body).get('action')===action){if(new URL(url,location.href).origin!==location.origin)throw Error('unexpected destination');window.qaCalls++;return Promise.resolve(new Response(JSON.stringify({success:false,data:{message:'Synthetic provider denial'}}),{status:403,headers:{'Content-Type':'application/json'}}));}return native(url,opts);};return true;})()");
-    await click(trigger);await waitFor("document.activeElement.matches('.soocool-confirm-cancel')","initial cancel focus");
+    check(await focus(trigger),"native sync control receives focus");
+    await click(trigger);
+    try{await waitFor("document.activeElement.matches('.soocool-confirm-cancel')","initial cancel focus");}catch(e){
+      console.log("SooCool native diagnostic "+JSON.stringify(await evaluate("({dialog:!!document.querySelector('.soocool-confirm-modal'),cancel:!!document.querySelector('.soocool-confirm-cancel'),triggerFocused:document.activeElement.matches('[data-soocool-manual-sync]'),focusTag:document.activeElement.tagName,script:!!document.querySelector('script[src*=\\"/assets/admin/order-actions.js\\"]'),config:!!window.sooCoolOrderActions})")));
+      throw e;
+    }
     await cycles(m);await key("Escape");
     await waitFor("!document.querySelector('.soocool-confirm-modal')","Escape closes");
     check(await active(trigger),"cancel focus restored");

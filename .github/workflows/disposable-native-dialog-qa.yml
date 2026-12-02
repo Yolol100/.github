@@ -14,13 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - kind: acf
-            repo: Yolol100/ACF-Text-Manager
-            ref: 9cc85e305e19485a5e350595e6c3b59ee8ac0b67
-            slug: acf-page-text-manager
-            file: assets/js/admin-import.js
-            blob: 0f635a94718a47c0d7aabc76aae693a1afc43c5a
-            wp: '7.1'
           - kind: soo
             repo: Yolol100/soocool-for-woocommerce
             ref: ee635562d7601ffd58dc94261b427a2f0aaa95f4
