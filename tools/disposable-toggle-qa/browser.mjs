@@ -195,6 +195,12 @@ try {
     }
     await waitFor(q(s)+".value==="+js(value),"edited input readback");
   }
+  async function settled(label){
+    // A disabled button also means saving in progress. Require a clean form
+    // and let React remove its beforeunload warning before any navigation.
+    await waitFor(q(save)+".disabled && "+q(save)+".getAttribute('aria-busy')!=='true' && !document.querySelector('.soocool-save-row--delivery .soocool-unsaved')",label);
+    await delay(250);
+  }
   async function reload(){
     const time=await evaluate("performance.timeOrigin");
     await send("Page.reload",{ignoreCache:true});
@@ -226,7 +232,7 @@ try {
   await waitFor("!"+q(toggle)+".checked && !"+q(save)+".disabled","off and unsaved state");
   check((await remote()).hidden===true,"unsaved change does not write settings");
   await click(save);
-  await waitFor(q(save)+".disabled","save completes");
+  await settled("save completes");
   check((await remote()).hidden===false,"off persisted through native authenticated REST save");
   await reload();
   check(!await checked(toggle),"off survives fresh browser reload");
@@ -234,7 +240,7 @@ try {
   await keyboard(toggle);
   await waitFor(q(toggle)+".checked && !"+q(save)+".disabled","on and unsaved state");
   await click(save);
-  await waitFor(q(save)+".disabled","second save completes");
+  await settled("second save completes");
   check((await remote()).hidden===true,"on persisted through native authenticated REST save");
   await reload();
   check(await checked(toggle),"on survives fresh browser reload");
@@ -252,7 +258,7 @@ try {
   await waitFor("!"+q(slotToggle)+".checked && !"+q(save)+".disabled","other general settings can be edited");
   check(JSON.stringify(await remote())===JSON.stringify(baseline),"all staged inputs remain unsaved until explicit save");
   await click(save);
-  await waitFor(q(save)+".disabled","combined general settings save completes");
+  await settled("combined general settings save completes");
   const updated=await remote();
   check(updated.annual==="01-01, 02-29, 12-25","annual exclusions persisted, sorted and deduplicated");
   check(updated.horizon===45&&updated.holidays==="2026-12-24"&&updated.slots===false&&updated.hidden===baseline.hidden&&updated.enabled===baseline.enabled,"existing general controls persisted correctly");
@@ -266,7 +272,8 @@ try {
   await keyboard(slotToggle);
   await waitFor("!"+q(save)+".disabled","restore prior settings ready");
   await click(save);
-  await waitFor(q(save)+".disabled","fixture settings restored");
+  await settled("fixture settings restored");
+  check(JSON.stringify(await remote())===JSON.stringify(baseline),"server confirms restored settings before navigation");
   await reload();
   check(JSON.stringify(await remote())===JSON.stringify(baseline),"original configuration restored exactly");
   await keyboard(master);
