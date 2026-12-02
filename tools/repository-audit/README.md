@@ -1,12 +1,12 @@
-# Repository Audit 2.1.0
+# Repository Audit 2.2.0
 
-A central, dependency-free read-only scanner for trusted Git snapshots. It complements the existing repository standards; it does not change repository metadata, permissions, source files, commits, or GitHub Actions settings. Use it from an authorized cloud workspace without a desktop browser or computer. Keep this implementation in one place.
+A central read-only scanner with a dependency-free metadata core and an optional pinned lexical scanner for trusted Git snapshots. It complements the existing repository standards; it does not change repository metadata, permissions, source files, commits, or GitHub Actions settings. Use it from an authorized cloud workspace without a desktop browser or computer. Keep this implementation in one place.
 
 ## Scope and usage
 
 Requires Python 3.10+ and Git for local checkout mode. Run the tests from this directory:
 
-    python3 -m unittest -v
+    python3 -m unittest -v test_duplicate_audit test_extended_audit test_review_plan
 
 Scan a trusted, explicitly selected Git checkout (not the worktree contents):
 
@@ -55,3 +55,20 @@ Release boundary: merge only after review and successful CI. The controller's in
     python3 review_plan.py --manifest /approved/current-trees.json --base-manifest /approved/base-trees.json --as-of YYYY-MM-DD
 
 Use the trusted current date supplied by the controller. An optional --waivers file contains a JSON array with exact group fingerprint, ticket (owner/repo#number), expires (ISO date), and reason (compatibility, migration, distribution, or independent_runtime). The maximum forward horizon is 90 days. Changed group membership invalidates the match. Ticket references are declared, not authenticated owner approvals; expired and unmatched declarations are reported. No waiver suppresses the new-active-member gate. The four review priorities distinguish new active copies, existing active copies, mixed protected/active groups and fully protected groups. Every row requires owner, entrypoint, dependency, license, packaging and rollback/regression review; no automatic deletion is allowed. Use --fail-on-new only as an explicitly approved opt-in gate. Findings remain private run evidence.
+
+## Optional multilingual lexical analysis (2.2.0)
+
+The independent lexical scanner is opt-in. It compares windows of at least 40 language tokens spanning at least five lines using SHA-256 token fingerprints and exact sequence comparison. It covers PHP, JavaScript (including mjs/cjs), TypeScript, JSX, TSX, Lua, Bash and PowerShell. Python AST analysis remains in extended_audit.py. Pools are kept separate; this is lexical review evidence, not semantic equivalence, syntax validation or unused-code proof. Optional normalized comparison treats identifiers and literals as placeholders and is advisory only. Protected legacy and test paths remain protected. No automatic refactor, deletion, target execution, checkout, or network access occurs.
+
+In a trusted isolated Linux workspace with an approved installed wheel:
+
+    python3 -m venv /approved/lexer-venv
+    /approved/lexer-venv/bin/python -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://pypi.org/simple -r requirements-lexers.txt
+    /approved/lexer-venv/bin/python -m unittest -v test_multilingual_audit
+    /approved/lexer-venv/bin/python multilingual_audit.py --repo project /approved/project HEAD --normalized
+
+The wheel is pinned to the locally verified Pygments 2.20.0, not an automatically moving version; verify new versions and advisories before changing the pin. The built-in lexers run one at a time in a separate Python process with a 5-second wall timeout, 3-second CPU limit, 256 MiB address-space limit and bounded input/tokens. Startup hooks and project imports are not loaded by the worker. There is a 120-second acquisition deadline as well as deterministic file, byte, token, match and comparison budgets. Bounded scans report PARTIAL/exit 2 when input, limits or a runtime error prevent completion. The resource constraints require a supported Unix runtime; tested on Linux only. These measures are not an OS sandbox and do not authorize execution on untrusted services. No source text or raw identifiers/literals are printed; report paths and fingerprints still require private handling. Only trusted, pinned Git snapshots are supported. Worktree changes and untracked files are not included. Lexer matching can ignore meaningful whitespace/comments and can miss clones; do not infer safe removal.
+
+The separate GitHub Actions lexer job installs only the hash-locked wheel in a temporary venv with contents: read, no saved credentials, no admin secret and synthetic/temporary Git fixtures only. The core suite remains dependency-free. No target repository or public audit report is uploaded.
+
+References: https://pygments.org/docs/lexers/ ; https://pygments.org/docs/security/ ; https://pypi.org/project/Pygments/2.20.0/ ; https://jscpd.dev/concepts/how-detection-works .
