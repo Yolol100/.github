@@ -15,7 +15,7 @@ if(process.env.GITHUB_ACTIONS!=="true" || process.env.WA_DIALOG_QA_DISPOSABLE!==
 const origin="http://127.0.0.1:8765";
 const profile=await mkdtemp(join(root,"wa-dialog-chrome-"));
 const chrome=spawn("google-chrome",[
-  "--headless=new","--disable-dev-shm-usage","--disable-background-networking",
+  "--headless=new","--window-size=1440,900","--disable-dev-shm-usage","--disable-background-networking",
   "--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=127.0.0.1",
   "--disable-sync","--disable-default-apps","--no-first-run","--disable-extensions",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
@@ -120,6 +120,9 @@ try {
     }
   });
   await send("Page.enable");
+  // WordPress list tables hide non-primary columns below 783px.
+  // Set an explicit desktop viewport, rather than relying on headless defaults.
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await send("Runtime.enable");
   await send("Network.enable");
   await send("Fetch.enable",{patterns:[{urlPattern:"*",requestStage:"Request"}]});
@@ -221,6 +224,7 @@ try {
   }else{
     const trigger="[data-soocool-manual-sync]",m=".soocool-confirm-modal";
     const probe="(()=>{const u=new URL(location.href);const a=[...document.querySelectorAll('button[data-soocool-manual-sync]')];const s=[...document.scripts].filter(x=>x.src&&new URL(x.src).pathname.endsWith('/assets/admin/order-actions.js'));return {correctPage:u.origin===\"http://127.0.0.1:8765\"&&u.pathname==='/wp-admin/admin.php'&&u.searchParams.get('page')==='wc-orders',ready:document.readyState,config:!!window.sooCoolOrderActions,scriptCount:s.length,scriptSameOrigin:s.every(x=>new URL(x.src).origin===location.origin),resourceCount:performance.getEntriesByType('resource').filter(x=>{try{return new URL(x.name).pathname.endsWith('/assets/admin/order-actions.js')}catch{return false}}).length,controls:a.length,visibleControls:a.filter(x=>!x.disabled&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').length,screenOptions:!!document.querySelector('#show-settings-link'),columnToggle:!!document.querySelector('#soocool_status-hide'),columnShown:document.querySelector('#soocool_status-hide')?.checked??null};})()";
+    check(await evaluate("innerWidth===1440 && innerHeight===900 && !matchMedia('(max-width: 782px)').matches"),"verified desktop viewport");
     const before=await evaluate(probe);
     console.log("SooCool readiness "+JSON.stringify(before));
     check(before.correctPage&&before.ready==='complete',"exact authenticated HPOS order page");
@@ -235,6 +239,10 @@ try {
     }
     const after=await evaluate(probe);
     console.log("SooCool final readiness "+JSON.stringify(after));
+    if(after.visibleControls!==1){
+      const geometry=await evaluate("(()=>{const x=document.querySelector('button[data-soocool-manual-sync]');if(!x)return null;let a=[];for(let n=x;n&&a.length<8;n=n.parentElement){const s=getComputedStyle(n);a.push({tag:n.tagName,classes:n.className,hidden:n.hidden,display:s.display,visibility:s.visibility,rects:n.getClientRects().length})}return {width:innerWidth,disabled:x.disabled,ancestors:a}})()");
+      console.log("SooCool geometry "+JSON.stringify(geometry));
+    }
     check(after.visibleControls===1,"native sync button visible and enabled");
     await evaluate("(()=>{const button=document.querySelector('[data-soocool-manual-sync]');const action=button.getAttribute('data-action');if(!action)throw Error('missing fixture action');const native=window.fetch.bind(window);window.qaCalls=0;window.fetch=(url,opts)=>{if(typeof opts?.body==='string'&&new URLSearchParams(opts.body).get('action')===action){if(new URL(url,location.href).origin!==location.origin)throw Error('unexpected destination');window.qaCalls++;return Promise.resolve(new Response(JSON.stringify({success:false,data:{message:'Synthetic provider denial'}}),{status:403,headers:{'Content-Type':'application/json'}}));}return native(url,opts);};return true;})()");
     check(await focus(trigger),"native sync control receives focus");
