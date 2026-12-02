@@ -1,0 +1,35 @@
+name: Temporary public portfolio lexical probe
+on:
+  push:
+    branches:
+      - review/portfolio-lexical-probe-20261202
+    paths:
+      - .github/workflows/temporary-portfolio-lexical-probe.yml
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install existing hash-pinned lexer
+        working-directory: tools/repository-audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/portfolio-lexer"
+          "$RUNNER_TEMP/portfolio-lexer/bin/python" -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://pypi.org/simple -r requirements-lexers.txt
+      - name: Scan pinned public snapshots and emit encrypted receipt
+        working-directory: tools/repository-audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          "$RUNNER_TEMP/portfolio-lexer/bin/python" portfolio_scan.py public-snapshots.json "$RUNNER_TEMP/portfolio-report.json"
+          gzip -n -9 -c "$RUNNER_TEMP/portfolio-report.json" > "$RUNNER_TEMP/portfolio-report.gz"
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in "$RUNNER_TEMP/portfolio-report.gz" -out "$RUNNER_TEMP/portfolio-report.der" receiver.crt
+          python3 -c 'import base64,hashlib,sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); s=base64.b64encode(b).decode(); print("AUDIT_CIPHERTEXT_SHA256="+hashlib.sha256(b).hexdigest()); print("\n".join("AUDIT_CIPHERTEXT:"+s[i:i+100] for i in range(0,len(s),100))); print("AUDIT_CIPHERTEXT_END")' "$RUNNER_TEMP/portfolio-report.der"
+          rm -- "$RUNNER_TEMP/portfolio-report.json" "$RUNNER_TEMP/portfolio-report.gz" "$RUNNER_TEMP/portfolio-report.der"
