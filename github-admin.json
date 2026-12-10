@@ -528,6 +528,7 @@
     ]
   },
   "inventory_exclusions": [
-    "Testen"
+    "Testen",
+    "postgres-n8n-atomic-ci"
   ]
 }
