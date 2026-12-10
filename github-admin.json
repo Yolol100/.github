@@ -444,20 +444,6 @@
       "homepage": ""
     },
     {
-      "name": "Elementorconnector",
-      "description": "Legacy Elementor migration and rollback source retained while WordPress Connector replaces the old bridge through controlled parity checks.",
-      "topics": [
-        "wordpress",
-        "elementor",
-        "php",
-        "migration",
-        "rollback",
-        "rest-api",
-        "woocommerce",
-        "acf"
-      ]
-    },
-    {
       "name": "Yolol100",
       "description": "Andrew Baeten — WordPress & WooCommerce Developer | Web design, custom PHP, UX and website QA.",
       "topics": [
