@@ -58,3 +58,5 @@ GitHub currently documents personal pin changes through **Profile → Customize 
 ## Privacy
 
 Plaats nooit tokens, wachtwoorden, privélogs, klantinhoud, medische gegevens, accountgegevens of productieexports in publieke issues, pull requests of artifacts.
+
+<!-- Temporary governance enforcement verification; do not merge. -->
