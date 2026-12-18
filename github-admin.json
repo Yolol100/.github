@@ -499,6 +499,18 @@
       "description": "Annotated WordPress/PHP import processor and documentation sample from ACF Page Text Manager; non-installable review copy."
     },
     {
+      "name": "HostingerDeployBridge",
+      "description": "Generic staged SFTP deployment bridge for hosting management workflows.",
+      "homepage": "",
+      "topics": ["python", "sftp", "staging", "deployment", "rollback"]
+    },
+    {
+      "name": "MarketingEngine",
+      "description": "Local development MCP gateway for Google marketing integrations with scoped read-tool allowlists.",
+      "homepage": "",
+      "topics": ["mcp", "google-ads", "marketing", "automation", "api"]
+    },
+    {
       "name": "BrowserEngine",
       "description": ""
     }
