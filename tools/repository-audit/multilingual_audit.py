@@ -43,7 +43,7 @@ def lex(language, raw, timeout=5):
     require(language in LANGUAGES.values() and len(raw) <= MAX_FILE, 'LEXER_INPUT_INVALID')
     try:
         package = distribution('Pygments')
-        require(package.version == '2.20.0', 'LEXER_VERSION_MISMATCH')
+        require(package.version == '2.21.1', 'LEXER_VERSION_MISMATCH')
         library = Path(package.locate_file('')).resolve(strict=True)
         p = subprocess.run([sys.executable,'-I','-S','-B',str(Path(__file__).with_name('lexer_worker.py').resolve()),language,str(library)], input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={'LANG':'C.UTF-8'}, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired, PackageNotFoundError) as exc:
@@ -134,7 +134,7 @@ def scan(sources, roots, protected_repos, normalized=False):
             except (AuditError,ValueError,OSError,UnicodeError,RecursionError):errors['PINNED_READ_OR_LEXER_FAILED']+=1
     exact=compare(docs);relaxed=compare(docs,normalized=True) if normalized else None
     partial=bool(errors or skips or exact['limited'] or (relaxed and relaxed['limited']))
-    return {'version':'2.3.0','mode':'READ_ONLY','status':'PARTIAL' if partial else 'COMPLETE_WITHIN_DECLARED_SCOPE','files_attempted':attempts,'files_lexed':len(docs),'language_counts':dict(sorted(counts.items())),'bytes_budgeted':total,'tokens':token_count,'skipped':dict(skips),'errors':dict(errors),'exact':exact,'normalized':relaxed,'deletions':0,'limitations':['Lexical heuristics only; no syntax validity, semantic equivalence, unused-code or safe-removal proof.','Only nine declared language pools and pinned local Git blobs; comments/whitespace ignored, including possibly meaningful whitespace.','No raw source, no target execution or network; finite budgets can reduce coverage.','Optional Pygments 2.20.0 in a resource-limited Unix child; unsupported runtime fails closed.']}
+    return {'version':'2.3.0','mode':'READ_ONLY','status':'PARTIAL' if partial else 'COMPLETE_WITHIN_DECLARED_SCOPE','files_attempted':attempts,'files_lexed':len(docs),'language_counts':dict(sorted(counts.items())),'bytes_budgeted':total,'tokens':token_count,'skipped':dict(skips),'errors':dict(errors),'exact':exact,'normalized':relaxed,'deletions':0,'limitations':['Lexical heuristics only; no syntax validity, semantic equivalence, unused-code or safe-removal proof.','Only nine declared language pools and pinned local Git blobs; comments/whitespace ignored, including possibly meaningful whitespace.','No raw source, no target execution or network; finite budgets can reduce coverage.','Optional Pygments 2.21.1 in a resource-limited Unix child; unsupported runtime fails closed.']}
 
 
 def main(argv=None):
