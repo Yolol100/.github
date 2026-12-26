@@ -64,8 +64,19 @@ class LexerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Required in the dedicated pinned-lexer CI; no silently skipped integration.
-        if importlib.metadata.version('Pygments') != '2.20.0':
-            raise AssertionError('Expected pinned Pygments 2.20.0')
+        if importlib.metadata.version('Pygments') != '2.21.1':
+            raise AssertionError('Expected pinned Pygments 2.21.1')
+    def test_wrong_version_refuses_before_worker_spawn(self):
+        with patch('multilingual_audit.distribution') as distribution, patch('multilingual_audit.subprocess.run') as worker:
+            distribution.return_value.version = '2.21.0'
+            with self.assertRaisesRegex(AuditError, '^LEXER_VERSION_MISMATCH$'):
+                lex('js', b'const x = 1;')
+            worker.assert_not_called()
+    def test_worker_wrong_version_refuses_tokens(self):
+        import lexer_worker
+        with patch('pygments.__version__', '2.21.0'):
+            with self.assertRaisesRegex(ValueError, '^LEXER_VERSION_MISMATCH$'):
+                lexer_worker.run('js', b'const x = 1;')
     def test_eight_languages(self):
         for language in SAMPLES:
             with self.subTest(language=language):
