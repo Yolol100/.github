@@ -110,7 +110,7 @@ def audit(specs, protected_repos=('Checklist',), batch_size=40, normalized=False
     require(type(batch_size) is int and 1<=batch_size<=80,'INVALID_BATCH_SIZE')
     sources,roots,files,excluded=file_scope(specs,protected_repos)
     policy={'version':VERSION,'method':'pinned_git_token_windows','window':WINDOW,'minimum_lines':MIN_LINES,
-            'lexer_version':'2.20.0','protected_repos':sorted({x.casefold() for x in protected_repos}),
+            'lexer_version':'2.21.1','protected_repos':sorted({x.casefold() for x in protected_repos}),
             'batch_size':batch_size,'normalized':bool(normalized),'limits':{'files':MAX_FILES,'bytes':MAX_BYTES,'windows':MAX_WINDOWS,
             'scan_seconds':MAX_SCAN_SECONDS,'compare_seconds':MAX_COMPARE_SECONDS,'database_bytes':MAX_DB_BYTES,'file_bytes':MAX_FILE}}
     scope=hashlib.sha256(json.dumps({'policy':policy,'files':files,'sources':[(s['repo'],s['commit'],s['tree']['sha']) for s in sources]},sort_keys=True,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()

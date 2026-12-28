@@ -517,12 +517,12 @@
   ],
   "profile": {
     "desired_pins": [
-      "ACF-Text-Manager",
-      "soocool-for-woocommerce",
+      "wordpressconnector",
       "Content-Sync-Manager",
-      "theme",
+      "soocool-for-woocommerce",
+      "ACF-Text-Manager",
       "Designchecker",
-      "Ultracache-pro"
+      "Leadscanner"
     ]
   },
   "inventory_exclusions": [

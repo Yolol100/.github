@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-VERSION = '2.20.0'
+VERSION = '2.21.1'
 MAX_BYTES = 262144
 MAX_TOKENS = 20000
 
