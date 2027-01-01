@@ -325,26 +325,6 @@
       "homepage": ""
     },
     {
-      "name": "programmeren",
-      "description": "Repository-native WordPress plugin audit harness with coding standards, security scanning, runtime checks, SBOM evidence and reproducible packaging.",
-      "topics": [
-        "wordpress",
-        "php",
-        "security",
-        "static-analysis",
-        "sbom",
-        "github-actions",
-        "quality-assurance",
-        "plugin-audit"
-      ],
-      "homepage": ""
-    },
-    {
-      "name": "elementorjson",
-      "description": "Public controlled Elementor JSON QA runtime for sanitized validation, import/round-trip checks, responsive rendering and browser evidence.",
-      "expected_visibility": "public"
-    },
-    {
       "name": "seochecker",
       "description": "Reproducible technical SEO audits with bounded crawling, HTML/Lighthouse checks, rendered evidence and regression comparison.",
       "homepage": "",
@@ -360,33 +340,6 @@
       ]
     },
     {
-      "name": "Checklist",
-      "description": "Rollback-only legacy QA runner retained as a migration fallback; active read-only website QA runs through Designchecker.",
-      "topics": [
-        "quality-assurance",
-        "website-testing",
-        "regression-testing",
-        "rollback",
-        "legacy",
-        "automation"
-      ]
-    },
-    {
-      "name": "transcriberen",
-      "description": "Controlled YouTube caption and comment acquisition runtime with bounded concurrency, deterministic artifacts and GitHub-hosted-only production execution.",
-      "topics": [
-        "youtube",
-        "captions",
-        "transcription",
-        "python",
-        "github-actions",
-        "automation",
-        "data-pipeline",
-        "provenance"
-      ],
-      "homepage": ""
-    },
-    {
       "name": "wordpressconnector",
       "description": "Controlled WordPress automation bridge with GitHub OIDC, capability-gated REST actions, readback, rollback and zero-config site execution.",
       "topics": [
@@ -400,33 +353,6 @@
         "acf"
       ],
       "homepage": ""
-    },
-    {
-      "name": "myhost-mailbox",
-      "description": "Historical IMAP/SMTP mailbox reference. Runtime was removed from main; no active mail, drafts or sending.",
-      "topics": [
-        "email",
-        "imap",
-        "smtp",
-        "security",
-        "documentation",
-        "archive"
-      ]
-    },
-    {
-      "name": "Orchestrator",
-      "description": "Controlled multi-repository GitHub transport with least-privilege app tokens, explicit dependencies, reproducible requests and auditable artifacts.",
-      "homepage": "",
-      "topics": [
-        "python",
-        "github-actions",
-        "github-app",
-        "automation",
-        "workflow-orchestration",
-        "least-privilege",
-        "multi-repository",
-        "devops"
-      ]
     },
     {
       "name": "vacature-engine",
@@ -471,18 +397,6 @@
       ]
     },
     {
-      "name": "browser-search",
-      "description": "Owner-triggered Playwright browser search via a self-hosted GitHub Actions runner; issue queries and results are public.",
-      "topics": [
-        "github-actions",
-        "playwright",
-        "javascript",
-        "browser-automation",
-        "web-search",
-        "self-hosted-runner"
-      ]
-    },
-    {
       "name": "theme",
       "description": "Lean Gutenberg block theme starter with editable templates, design tokens and verified ZIP builds.",
       "topics": [
@@ -495,24 +409,15 @@
       ]
     },
     {
-      "name": "test",
-      "description": "Annotated WordPress/PHP import processor and documentation sample from ACF Page Text Manager; non-installable review copy."
-    },
-    {
-      "name": "HostingerDeployBridge",
-      "description": "Generic staged SFTP deployment bridge for hosting management workflows.",
-      "homepage": "",
-      "topics": ["python", "sftp", "staging", "deployment", "rollback"]
-    },
-    {
       "name": "MarketingEngine",
       "description": "Local development MCP gateway for Google marketing integrations with scoped read-tool allowlists.",
       "homepage": "",
       "topics": ["mcp", "google-ads", "marketing", "automation", "api"]
     },
     {
-      "name": "BrowserEngine",
-      "description": ""
+      "name": "webactueel-wordpress-control-plane",
+      "description": "Private Webactueel WordPress Connector OIDC control plane",
+      "expected_visibility": "private"
     }
   ],
   "profile": {
